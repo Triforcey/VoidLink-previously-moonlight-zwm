@@ -24,39 +24,6 @@ private let settingsFavoriteIdentifiersKey = "FavoriteSettingStackIdentifiers"
 private let settingsSectionFoldAnimationDuration = PublicUtils.iOS26Available ? 0.2 : 0
 private let settingsEmergingHighlightPhaseDuration = 0.2
 
-/// Purchase results can arrive after SettingsViewController has been dismissed.
-/// Keep this observer independent from a settings session so an interrupted
-/// purchase cannot leave Pencil Pro-only values persisted while the menu is
-/// closed.
-private enum PencilProInterruptedPurchaseReset {
-    private static let observer: NSObjectProtocol = NotificationCenter.default.addObserver(
-        forName: AddOnProduct.PencilProPack.purchaseAbortedNotification(),
-        object: nil,
-        queue: .main
-    ) { _ in
-        let dataManager = DataManager()
-        if let settings = dataManager.retrieveSettings() {
-            settings.pencilTickMode = NSNumber(value: PencilTickMode.disabled.rawValue)
-            settings.pencilTipOffsetX = 0
-            settings.pencilTipOffsetY = 0
-            dataManager.saveData()
-        }
-
-        let profileManager = OSCProfilesManager.sharedManager(CGRect.zero)
-        let profile = profileManager.getSelectedProfile()
-        profile.pressureCurveEnabled = false
-        profile.doubleTapShorcutEnabled = false
-        profile.squeezeShorcutEnabled = false
-        profile.pencilPausesNativeTouch = false
-        profile.disablePencilSlideGestures = false
-        profileManager.replaceSelectedProfile(with: profile, overwriteDefault: true)
-    }
-
-    static func install() {
-        _ = observer
-    }
-}
-
 private let settingsBitrateTable: [Double] = [
     500, 1_000, 1_500, 2_000, 2_500, 3_000, 4_000, 5_000, 6_000, 7_000,
     8_000, 9_000, 10_000, 11_000, 12_000, 13_000, 14_000, 15_000, 16_000, 17_000,
@@ -268,7 +235,7 @@ private let settingsLegacyHelpByStackIdentifier: [String: SettingsLegacyHelpCont
     "mapGyroToStack": .init(messageKey: "mapGyroToStackTip", learnMoreURLKey: "yourMotionControlSoution"),
 
     // Drawing Toolkit
-    "pencilTickStack": .init(messageKey: "pencilTickStackTip", learnMoreURLKey: "PencilProPackURL"),
+    "pencilTickStack": .init(messageKey: "pencilTickStackTip", learnMoreURLKey: nil),
     "pencilModeStack": .init(messageKey: "pencilModeStackTip", learnMoreURLKey: nil),
     "doubleTapShortcutStack": .init(messageKey: "doubleTapShortcutStackTip", learnMoreURLKey: nil),
     "squeezeShortcutStack": .init(messageKey: "squeezeShortcutStackTip", learnMoreURLKey: nil),
@@ -1866,7 +1833,6 @@ final class SettingsSession: NSObject, ObservableObject {
     private lazy var scrollCancellableInteractionDescriptors: [SettingsItemDescriptor] = {
         allItemDescriptors.filter { $0.continuousInteraction?.cancelsOnScroll == true }
     }()
-    private var pencilPurchaseNotificationTokens: [NSObjectProtocol] = []
     private let pendingHighlightMoveLock = NSLock()
     private var pendingHighlightMoveOffset: Int?
     private var pendingHighlightMoveUsesSectionHeadersOnly: Bool?
@@ -2073,7 +2039,6 @@ final class SettingsSession: NSObject, ObservableObject {
         }
         
 #if !os(tvOS)
-        PencilProInterruptedPurchaseReset.install()
         
         screenConnectionNotificationTokens = [
             NotificationCenter.default.addObserver(
@@ -2113,24 +2078,6 @@ final class SettingsSession: NSObject, ObservableObject {
             }
         ]
         
-        pencilPurchaseNotificationTokens = [
-            NotificationCenter.default.addObserver(
-                forName: AddOnProduct.PencilProPack.purchaseAbortedNotification(),
-                object: nil,
-                queue: .main
-            ) { [weak self] _ in
-                self?.resetPencilProItemsAfterInterruptedPurchase()
-            },
-            NotificationCenter.default.addObserver(
-                forName: AddOnProduct.PencilProPack.purchaseSucceededNotification(),
-                object: nil,
-                queue: .main
-            ) { [weak self] _ in
-                guard let self else { return }
-                self.itemRegistry.onScreenWidget.value = OnScreenControlsLevel.custom.rawValue
-                self.itemRegistry.pencilTick.value = PencilTickMode.manualTick.rawValue
-            }
-        ]
         
 #endif
         
@@ -2176,7 +2123,6 @@ final class SettingsSession: NSObject, ObservableObject {
     deinit {
         favoriteAutoscrollDisplayLink?.invalidate()
         screenConnectionNotificationTokens.forEach(NotificationCenter.default.removeObserver)
-        pencilPurchaseNotificationTokens.forEach(NotificationCenter.default.removeObserver)
     }
 
     var isActive: Bool { presentingController != nil }
@@ -3242,7 +3188,7 @@ final class SettingsSession: NSObject, ObservableObject {
             toggleItem(
                 \.reverseBarrelRoll,
                 isVisible: { _ in
-                    PublicUtils.iOS17_5Available && IAPManager.isValid(.PencilProPack)
+                    PublicUtils.iOS17_5Available
                 },
                 isEnabled: { _ in
                     PublicUtils.iOS17_5Available
@@ -4065,7 +4011,7 @@ final class SettingsSession: NSObject, ObservableObject {
             sections.insert(
                 SettingsSectionDescriptor(
                     id: .pencil,
-                    titleKey: "=drawingToolkit",
+                    titleKey: "Drawing Toolkit",
                     icon: UIImage(systemName: "pencil.and.outline"),
                     iconPointSize: 19,
                     iconWeight: .heavy,
@@ -5476,10 +5422,7 @@ final class SettingsSession: NSObject, ObservableObject {
     }
 
     fileprivate func pencilTickChanged() {
-        guard itemRegistry.pencilTick.value == PencilTickMode.manualTick.rawValue else { return }
-        requirePencilPro(rollback: { [weak self] in
-            self?.itemRegistry.pencilTick.value = PencilTickMode.disabled.rawValue
-        })
+        // Pencil Pro features are always enabled.
     }
 
     fileprivate func pencilTipOffsetChanged() {
@@ -5515,13 +5458,9 @@ final class SettingsSession: NSObject, ObservableObject {
         itemRegistry.doubleTapShortcut.value = false
         return
 #else
-        guard itemRegistry.doubleTapShortcut.value else { return }
-        requirePencilPro(rollback: { [weak self] in
-            self?.itemRegistry.doubleTapShortcut.value = false
-        }, onValid: { [weak self] in
-            guard let presenter = self?.presentingController else { return }
+        if let presenter = presentingController {
             PencilHandler.enterDoubleTapShortcuts(in: presenter)
-        })
+        }
 #endif
     }
 
@@ -5530,75 +5469,14 @@ final class SettingsSession: NSObject, ObservableObject {
         itemRegistry.squeezeShortcut.value = false
         return
 #else
-        guard itemRegistry.squeezeShortcut.value else { return }
-        requirePencilPro(rollback: { [weak self] in
-            self?.itemRegistry.squeezeShortcut.value = false
-        }, onValid: { [weak self] in
-            guard let presenter = self?.presentingController else { return }
+        if let presenter = presentingController {
             PencilHandler.enterSqueezeShortcuts(in: presenter)
-        })
+        }
 #endif
     }
 
     fileprivate func pencilProToggleChanged(_ itemID: SettingsItemID) {
-        let isOn: Bool
-        let rollback: () -> Void
-        switch itemID {
-        case .pencilPausesNativeTouch:
-            isOn = itemRegistry.pencilPausesNativeTouch.value
-            rollback = { [weak self] in self?.itemRegistry.pencilPausesNativeTouch.value = false }
-        case .disablePencilSlideGesture:
-            isOn = itemRegistry.disablePencilSlideGesture.value
-            rollback = { [weak self] in self?.itemRegistry.disablePencilSlideGesture.value = false }
-        default:
-            return
-        }
-        guard isOn else { return }
-        requirePencilPro(rollback: rollback)
-    }
-
-    private func resetPencilProItemsAfterInterruptedPurchase() {
-        itemRegistry.pencilTick.value = PencilTickMode.disabled.rawValue
-        itemRegistry.pressureCurve.value = false
-        itemRegistry.doubleTapShortcut.value = false
-        itemRegistry.squeezeShortcut.value = false
-        itemRegistry.reverseBarrelRoll.value = false
-        itemRegistry.pencilPausesNativeTouch.value = false
-        itemRegistry.disablePencilSlideGesture.value = false
-        itemRegistry.pencilTipOffset.value = false
-    }
-
-    /// Mirrors the UIKit Pencil Pro gate. StoreKit 2 does not exist before
-    /// iOS 15, so that path rolls the just-changed model back immediately and
-    /// presents the same low-OS explanation instead of waiting for a purchase
-    /// notification that cannot succeed.
-    private func requirePencilPro(
-        rollback: @escaping () -> Void,
-        onValid: @escaping () -> Void = {}
-    ) {
-        guard let presenter = presentingController else {
-            rollback()
-            return
-        }
-        guard #available(iOS 15.0, *) else {
-            rollback()
-            AlertControllerUtil.showAlert(
-                in: presenter,
-                title: "",
-                message: "PencilProPackLowOSVersionTip".localized,
-                withCancel: false,
-                buttonTitle: "OK".localized,
-                countdown: 0
-            )
-            return
-        }
-        IAPManager.checkPurchaseInfo(.PencilProPack) { info in
-            if info.valid {
-                onValid()
-            } else {
-                IAPManager.inAppPurchaseAction(viewController: presenter, product: .PencilProPack)
-            }
-        }
+        // Pencil Pro features are always enabled; toggles persist directly.
     }
 
     @objc func applyClosingRuntimeEffects() {

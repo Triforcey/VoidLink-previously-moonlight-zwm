@@ -72,8 +72,6 @@ static NSString* DB_NAME = @"Limelight_iOS.sqlite";
     // Override point for command tool customization after application launch (works only when user default is nil)
     [CommandManager presetDefaultCommands];
     [GenericUtils installSegmentedControlPreviousSelectionTracking];
-    [IAPManager shared];
-    [IAPManager refreshPurchaseCache];
     
     // For iOS 12 and below, we need to manually create the window
     if (@available(iOS 13.0, *)) {
@@ -112,8 +110,6 @@ static NSString* DB_NAME = @"Limelight_iOS.sqlite";
     [PublicUtils installTextFieldControllerUserInteractionTracking];
     [PublicUtils changeDefaultSettingsForView:nil];
     [PublicUtils updatePartialSettings];
-    [IAPManager shared];
-    [IAPManager refreshPurchaseCache];
 
     // tvOS mounts the settings view lazily when its reveal menu first opens.
     // Capture the persisted defaults so the first presentation can use the snapshot.

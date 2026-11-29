@@ -3269,7 +3269,6 @@ import ObjectiveC.runtime
             print("mouseButton \(mouseButton)");
             self.functionalWidgetDelegate?.alterAbsTouchDragWith(mouseButton:mouseButton)
         case "PENCILHOVER":
-            if !self.isPencilProEnabled() {break}
             self.functionalWidgetDelegate?.enablePencilHover()
         case "PUSHTOTALK":
 #if !os(tvOS)
@@ -3363,7 +3362,6 @@ import ObjectiveC.runtime
             MicHandler.sharedInstance?.setMicMuted(true)
 #if !os(tvOS)
         case "PENCILHOVER":
-            if !self.isPencilProEnabled() {break}
             self.functionalWidgetDelegate?.disablePencilHover()
         case "DISABLETOUCH":
             if let streamFrameVC = StreamFrameViewController.sharedInstance() {
@@ -3371,31 +3369,24 @@ import ObjectiveC.runtime
                 self.functionalWidgetDelegate?.handleTouchDisableButtonUp()
             }
         case "NOSINGLETOUCH":
-            if !self.isPencilProEnabled() {break}
             if let streamFrameVC = StreamFrameViewController.sharedInstance() {
                 streamFrameVC.singleTouchDisabled = !streamFrameVC.singleTouchDisabled
                 self.functionalWidgetDelegate?.handleDisableSingleTouchButtonUp()
             }
         case "DISABLETILT":
-            if !self.isPencilProEnabled() {break}
             if let pencilHandler = PencilHandler.shared {
                 pencilHandler.disableTilt = !pencilHandler.disableTilt
             }
         case "BRUSH":
-            if !self.isPencilProEnabled() {break}
             var brushShortcut = self.cmdString.replacingOccurrences(of: "BRUSH+", with: "")
             brushShortcut = brushShortcut.replacingOccurrences(of: "BRUSH", with: "")
             self.functionalWidgetDelegate?.replaceBrush(shortcut: brushShortcut)
         case "ERASER":
-            if !self.isPencilProEnabled() {break}
             var eraserShortcut = self.cmdString.replacingOccurrences(of: "ERASER+", with: "")
             eraserShortcut = eraserShortcut.replacingOccurrences(of: "ERASER", with: "")
             self.functionalWidgetDelegate?.replaceEraser(shortcut: eraserShortcut)
         case "PRESSURECURVE":
-            if ["com.voidlink.iOS"
-                , "com.voidlinkextreme.iOS"
-                , "com.voidlink.tf.debug10.iOS"
-            ].contains(Bundle.main.bundleIdentifier) && PublicUtils.isIPad {
+            if PublicUtils.isIPad {
                 self.functionalWidgetDelegate?.presentPressureCurveVC()
             }
 #endif
@@ -3842,17 +3833,6 @@ import ObjectiveC.runtime
         OnScreenWidgetView.setBorder(highlighted: highlighted, in: color ?? standardHighlightColor.cgColor, for: self)
     }
     
-    private func isPencilProEnabled() -> Bool {
-#if os(tvOS)
-        return false
-#else
-        if !(PencilHandler.shared?.pencilProEnabled ?? false) {
-            IAPManager.shared.purchase(AddOnProduct.PencilProPack)
-            return false
-        }
-        return true
-#endif
-    }
         
     // MARK: - Auto Dock
     private static let autoDockExposedEdgeLength: CGFloat = PublicUtils.isIPhone ? 70 : 90

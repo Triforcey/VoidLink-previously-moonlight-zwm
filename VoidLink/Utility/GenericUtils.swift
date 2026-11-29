@@ -382,20 +382,6 @@ import UIKit
         }
     }
     
-    @objc public static var pencilProPurchaseProcessedWithImportingWidgetTemplates: Bool = false
-    @objc public static func handleAddOnProductPurchaseIntent(for product:AddOnProduct) {
-        let key = "addOnProduct_\(product.productId())_purchased"
-        let defaults = UserDefaults.standard
-        let purchased = defaults.bool(forKey: key)
-        if !purchased {
-            IAPManager.checkPurchaseInfo(product) { info in
-                if info.valid {
-                    IAPManager.handlePurchaseSuccess(product)
-                    defaults.set(true, forKey: key)
-                }
-            }
-        }
-    }
     
     @objc public static var hasTappedOnscreenGyroButton = false
     @objc public static func isFirstTappingOnscreenGyroButton() -> Bool {
@@ -912,27 +898,6 @@ import UIKit
         return false
     }
     
-    @objc public static func handleBarrelRollRedminder(in vc: UIViewController?) {
-        guard barrelRollActive, !AddOnProduct.PencilProPack.didInitiateInAppPurchaseAction, PublicUtils.isProductionBuild else {return}
-        
-        if isFirstLaunchingBarrelRollReminder() {
-        IAPManager.checkPurchaseInfo(.PencilProPack) { info in
-            AlertControllerUtil.cancelButtonString = "Learn more".localized
-            AlertControllerUtil.showAlert(
-                in: vc,
-                title: "Barrel Roll Support".localized,
-                message: (info.valid ? "barrelRollReminderTipValidIAP" : "barrelRollReminderTip").localized,
-                withCancel: true,
-                buttonTitle: "Not interested".localized,
-                countdown: 5,
-                completion:  {
-                    if AlertControllerUtil.actionCancelled {
-                        PublicUtils.openUrl(AddOnProduct.PencilProPack.productURL())
-                    }
-                })
-            }
-        }
-    }
 #endif
 
 

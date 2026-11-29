@@ -171,15 +171,8 @@ private let LI_FF_PEN_FULL_GEOMETRY: UInt32 = 0x04
         pressureCurveEnabled = selectedProfile.pressureCurveEnabled
         reverseBarrelRoll = selectedProfile.reverseBarrelRoll
         
-        if #available(iOS 15.0, *) {
-            IAPManager.checkPurchaseInfo(.PencilProPack) { info in
-                self.pressureCurveEnabled = self.pressureCurveEnabled && info.valid
-                self.pencilTickEnabled = self.pencilTickEnabled && info.valid
-                self.pencilTipOffset = info.valid ? self.pencilTipOffset : .zero
-                self.pencilProEnabled = info.valid
-                PencilHandler.pencilPausesNativeTouch = selectedProfile.pencilPausesNativeTouch && info.valid
-            }
-        }
+        pencilProEnabled = true
+        PencilHandler.pencilPausesNativeTouch = selectedProfile.pencilPausesNativeTouch
         
         let strokePressureCurvePoints = PressureCurve.importCurvePoints(selectedProfile.pressureCurvePoints)
         let strokePressureCurve = PressureCurve()

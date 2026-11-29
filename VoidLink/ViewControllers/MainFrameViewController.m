@@ -2432,30 +2432,6 @@ static NSMutableSet* hostList;
     [self prewarmSoftKeyboard];
         
     
-    [IAPManager.shared fetchProducts];
-    [GenericUtils handleAddOnProductPurchaseIntentFor:AddOnProductPencilProPack];
-    
-    /*
-    if (@available(iOS 15.0, *)) {
-        [IAPManager checkPurchaseInfo:AddOnProductPencilProPack completion:^(PurchaseInfo* info) {
-            switch (info.status) {
-                case PurchaseStatusPurchased:
-                    NSLog(@"PurchaseStatus Purchased");
-                    break;
-                case PurchaseStatusNotPurchased:
-                    NSLog(@"PurchaseStatus NotPurchased");
-                    break;
-                case PurchaseStatusRevoked:
-                    NSLog(@"PurchaseStatus Revoked");
-                    break;
-                default:
-                    break;
-            }
-            NSLog(@"PurchaseStatus Valid: %d", info.valid);
-            NSLog(@"PurchaseStatus Expiration: %@", info.expirationDate);
-        }];
-    }
-    */
 }
 
 - (void)prewarmSoftKeyboard {
@@ -2733,11 +2709,7 @@ static NSMutableSet* hostList;
     
     [self.deeplinkCoordinator mainFrameDidAppear];
     
-#if !TARGET_OS_TV
-    if(!self.presentedViewController) {
-        [GenericUtils handleBarrelRollRedminderIn:self];
-    }
-#else
+#if TARGET_OS_TV
     [ControllerUtil handleGameControllerRequiredTipIn:self delay:1];
 #endif
 }
