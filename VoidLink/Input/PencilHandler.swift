@@ -318,18 +318,6 @@ private let LI_FF_PEN_FULL_GEOMETRY: UInt32 = 0x04
         var x = point.x - streamView.bounds.origin.x
         var y = point.y - streamView.bounds.origin.y
 
-        if x < streamView.bounds.width / 2 {
-            x -= 1
-        } else {
-            x += 1
-        }
-
-        if y < streamView.bounds.height / 2 {
-            y -= 1
-        } else {
-            y += 1
-        }
-
         let videoSize = getVideoAreaSize() // 返回 CGSize
         let videoOrigin = CGPoint(
             x: streamView.bounds.width / 2 - videoSize.width / 2,
